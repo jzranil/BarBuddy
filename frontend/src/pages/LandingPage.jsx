@@ -324,7 +324,7 @@ export default function LandingPage() {
             <p style={{ color: '#cfd3dc', fontSize: '13px', marginBottom: '16px' }}>
               Our support team of legal researchers is ready to help you.
             </p>
-            <Button variant="gold" onClick={() => navigate('/#contact')}>
+            <Button variant="gold" onClick={() => document.getElementById('support-contact')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
               Contact Support Team
             </Button>
           </div>

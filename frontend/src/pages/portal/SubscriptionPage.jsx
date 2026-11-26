@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import PortalLayout from '../../layouts/PortalLayout';
 import Button from '../../components/Button';
 import { useApi } from '../../lib/useApi';
@@ -52,6 +52,24 @@ export default function SubscriptionPage() {
     setLink(null);
     history.reload();
   }, [history.reload]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Back from PayMongo's Cancel button (?payment=cancelled&link=<token>):
+  // close that payment link so it can't be paid later (TC-SUBS-027)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const cancelledToken = searchParams.get('payment') === 'cancelled' ? searchParams.get('link') : null;
+  const handledCancel = useRef(false);
+  useEffect(() => {
+    if (!cancelledToken || handledCancel.current) return;
+    handledCancel.current = true;
+    setSearchParams({}, { replace: true });
+    apiRequest(`/payments/link/${cancelledToken}/cancel`, { method: 'POST' })
+      .then((r) => setResult({ message: r.message === 'Payment link cancelled.' ? 'Payment cancelled. You were not charged; choose a package whenever you are ready.' : r.message }))
+      .catch((err) => setActionError(/already cancelled|already expired/.test(err.message) ? '' : err.message))
+      .finally(() => {
+        setLink(null);
+        history.reload();
+      });
+  }, [cancelledToken]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pay = async (pkg, plan) => {
     const ok = await confirmAction({

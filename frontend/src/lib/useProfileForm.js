@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiRequest } from './api';
+import { formatDate } from './format';
 import { normalizeContactNumber, validateContactNumber, validateName } from './validation';
 import { confirmAction } from './swal';
 
@@ -20,6 +21,8 @@ export function useProfileForm(defaults) {
       .then((p) => {
         if (!active) return;
         const loaded = { ...defaults, firstName: p.firstName, lastName: p.lastName, email: p.email, contactNumber: p.contactNumber };
+        // Forms that show the account's Date Created (Super Admin profile)
+        if ('dateCreated' in defaults) loaded.dateCreated = p.memberSince ? formatDate(p.memberSince) : '—';
         setForm(loaded);
         setBaseline(loaded);
         setExtra({ address: p.address, birthdate: p.birthdate });

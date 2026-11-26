@@ -30,7 +30,7 @@ export default function SuperAdminDashboardPage() {
   const o = overview ?? {
     users: { reviewees: 0, lawyers: 0, admins: 0, total: 0 },
     content: { questions: 0, syllabi: 0 },
-    assessments: { submissions: 0, pendingVerification: 0, startedLast30Days: 0 },
+    assessments: { submissions: 0, pendingVerification: 0, verified: 0, startedLast30Days: 0 },
     avgReadiness: 0,
     errorsLast24h: 0,
     revenue: { thisMonth: 0, total: 0, payments: 0 },
@@ -38,8 +38,9 @@ export default function SuperAdminDashboardPage() {
     recentLogs: [],
   };
   const loading = !overview && !error;
+  // Share of written essays a lawyer has verified (blank answers aren't counted)
   const verifiedPercent = o.assessments.submissions
-    ? Math.round(((o.assessments.submissions - o.assessments.pendingVerification) / o.assessments.submissions) * 100)
+    ? Math.round(((o.assessments.verified ?? 0) / o.assessments.submissions) * 100)
     : 0;
 
   // Authenticate & verify permission on load

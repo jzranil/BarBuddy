@@ -135,7 +135,11 @@ const handleSubmit = async (e) => {
           headers: {
             Authorization:
               `Bearer ${session.idToken}`,
+            'Content-Type': 'application/json',
           },
+          // Lets Login History tell an iPad (which sends a Mac User-Agent)
+          // from a Mac
+          body: JSON.stringify({ touchPoints: navigator.maxTouchPoints || 0 }),
         }
       )
     );

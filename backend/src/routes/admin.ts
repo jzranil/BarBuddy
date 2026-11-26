@@ -331,15 +331,29 @@ adminRoutes.get('/overview', async (c) => {
     return n || 0;
   };
 
+  // Written essays by verification status. Blank answers are left out: they
+  // are verified automatically with a score of 0, so counting them would
+  // inflate the verified percentage (TC-DBSA-010).
+  const writtenEssays = async (status: string) => {
+    const { count: n } = await supabaseAdmin
+      .from('bb_user_submissions_tbl')
+      .select('user_submission_id, bb_feedbacks_tbl!inner ( feedback_status )', { count: 'exact', head: true })
+      .eq('submission_status', 'submitted')
+      .gt('word_count', 0)
+      .eq('bb_feedbacks_tbl.feedback_status', status);
+    return n || 0;
+  };
+
   const since30 = new Date(Date.now() - 30 * 86400000).toISOString();
-  const [reviewees, lawyers, admins, questions, syllabi, submissions, pending, assessments30, errors24] = await Promise.all([
+  const [reviewees, lawyers, admins, questions, syllabi, submissions, pending, verified, assessments30, errors24] = await Promise.all([
     count('bb_users_tbl', (q) => q.eq('permission_id', REVIEWEE_PERMISSION_ID)),
     count('bb_users_tbl', (q) => q.eq('permission_id', '6642db37-fe3f-4c6f-8b82-427b381a9c69')),
     count('bb_users_tbl', (q) => q.eq('permission_id', '5bac543c-5f03-436a-85a8-2c8fc3c6b0e3')),
     count('bb_questions_tbl', (q) => q.eq('is_archived', false)),
     count('bb_resources_tbl', (q) => q.eq('is_archived', false)),
-    count('bb_user_submissions_tbl', (q) => q.eq('submission_status', 'submitted')),
-    count('bb_feedbacks_tbl', (q) => q.eq('feedback_status', 'pending')),
+    count('bb_user_submissions_tbl', (q) => q.eq('submission_status', 'submitted').gt('word_count', 0)),
+    writtenEssays('pending'),
+    writtenEssays('verified'),
     count('bb_assessments_tbl', (q) => q.gte('started_at', since30)),
     count('bb_logs_tbl', (q) => q.eq('log_level', 'ERROR').gte('created_at', new Date(Date.now() - 86400000).toISOString())),
   ]);
@@ -388,7 +402,7 @@ adminRoutes.get('/overview', async (c) => {
   return c.json({
     users: { reviewees, lawyers, admins, total: reviewees + lawyers + admins },
     content: { questions, syllabi },
-    assessments: { submissions, pendingVerification: pending, startedLast30Days: assessments30 },
+    assessments: { submissions, pendingVerification: pending, verified, startedLast30Days: assessments30 },
     avgReadiness: summaries.length ? Math.round(summaries.reduce((s, x) => s + x.readinessScore, 0) / summaries.length) : 0,
     errorsLast24h: errors24,
     revenue,
@@ -548,9 +562,9 @@ adminRoutes.get('/payments', async (c) => {
 });
 
 // GET /api/admin/logs?level=&service=&search=&page=&limit=
-// Readable by Super Admins and Review Administrators
+// Super Admins only: the log covers every user's activity (TC-SA-003)
 adminRoutes.get('/logs', async (c) => {
-  const auth = await requireUser(c, CONTENT_MANAGER_ROLES);
+  const auth = await requireUser(c, SUPER_ADMIN);
   if (auth.response) return auth.response;
 
   const page = Math.max(1, parseInt(c.req.query('page') || '1', 10) || 1);

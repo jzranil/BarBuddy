@@ -68,17 +68,18 @@ export default function Footer({ variant = 'minimal' }) {
           <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gap: '8px', fontSize: '13px' }}>
             <li><a href="#faqs">FAQs</a></li>
             <li><a href="#bar-guide">Bar Exam Guide</a></li>
-            <li><a href="#contact">Contact Us</a></li>
+            <li><a href="#support-contact">Contact Us</a></li>
           </ul>
         </div>
 
-        <div>
+        {/* The landing page's "Contact Support Team" button scrolls here */}
+        <div id="support-contact" style={{ scrollMarginTop: '120px' }}>
           <div style={{ color: '#fff', fontWeight: 600, marginBottom: '10px', fontSize: '13px' }}>
             Contact
           </div>
           <p style={{ fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>mail</span>
-            barbuddysystem@gmail.com
+            <a href="mailto:barbuddysystem@gmail.com">barbuddysystem@gmail.com</a>
           </p>
         </div>
       </div>

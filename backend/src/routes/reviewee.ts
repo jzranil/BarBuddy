@@ -205,7 +205,8 @@ revieweeRoutes.get('/overview', async (c) => {
   return c.json({
     profile: { name: auth.profile.full_name },
     summary,
-    recommendations: buildRecommendations(summary, syllabi, doneDailyToday, subscription, mockUnlock.unlocked),
+    // Syllabi come with a review package (TC-RS-004)
+    recommendations: buildRecommendations(summary, subscription?.active ? syllabi : [], doneDailyToday, subscription, mockUnlock.unlocked),
     upcoming,
     inProgress,
     recentResults,
@@ -329,11 +330,16 @@ revieweeRoutes.get('/achievements', async (c) => {
   });
 });
 
-// GET /api/reviewee/resources — published syllabi (paper TC-SM-008)
+// GET /api/reviewee/resources — published syllabi (paper TC-SM-008). Syllabi
+// come with a review package: reviewees without an active one get
+// { locked: true } and are shown the packages instead (TC-RS-004).
 revieweeRoutes.get('/resources', async (c) => {
   const auth = await requireUser(c);
   if (auth.response) return auth.response;
-  return c.json({ resources: await publishedSyllabi() });
+  if (auth.profile.role.toLowerCase() === 'reviewee' && !(await loadSubscription(auth.profile.user_id))?.active) {
+    return c.json({ resources: [], locked: true });
+  }
+  return c.json({ resources: await publishedSyllabi(), locked: false });
 });
 
 // GET /api/reviewee/config — assessment settings shown before starting
@@ -349,7 +355,8 @@ revieweeRoutes.get('/subjects/:slug', async (c) => {
   if (auth.response) return auth.response;
 
   const slug = c.req.param('slug');
-  const [{ summary }, syllabi] = await Promise.all([loadRevieweeSummary(auth.profile.user_id), publishedSyllabi()]);
+  const [{ summary }, allSyllabi, subscription] = await Promise.all([loadRevieweeSummary(auth.profile.user_id), publishedSyllabi(), loadSubscription(auth.profile.user_id)]);
+  const syllabi = subscription?.active ? allSyllabi : []; // syllabi come with a package (TC-RS-004)
   const stats = summary.subjects[slug];
   if (!stats) return c.json({ message: 'Subject not found.' }, 404);
 

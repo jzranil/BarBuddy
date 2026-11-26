@@ -2,6 +2,7 @@
 import { Hono } from 'hono';
 import { supabaseAdmin } from '../lib/supabase';
 import { CONTENT_MANAGER_ROLES, requireUser } from '../lib/auth';
+import { loadSubscription } from '../lib/packages';
 import { logEvent } from '../lib/logs';
 import { loadSubjects } from '../lib/subjects';
 import { slugForSubject } from '../lib/competency';
@@ -249,6 +250,10 @@ syllabusRoutes.get('/:id/url', async (c) => {
   const { data: row } = await supabaseAdmin.from('bb_resources_tbl').select('is_archived, resource_desc, resource_file_name').eq('resource_id', c.req.param('id')).maybeSingle();
   const isStaff = CONTENT_MANAGER_ROLES.includes(auth.profile.role.toLowerCase());
   if (!row || (row.is_archived && !isStaff)) return c.json({ message: 'Syllabus not found.' }, 404);
+  // Syllabi come with a review package (TC-RS-004)
+  if (auth.profile.role.toLowerCase() === 'reviewee' && !(await loadSubscription(auth.profile.user_id))?.active) {
+    return c.json({ message: 'Syllabi are included in BarBuddy review packages. Choose a package to open them.' }, 403);
+  }
 
   const download = c.req.query('download') === '1';
   const downloadName = `${String(row.resource_desc).replace(/[^\w\- ]+/g, '').trim() || 'BarBuddy Syllabus'}.pdf`;

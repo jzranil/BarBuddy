@@ -108,15 +108,19 @@ verificationRoutes.get('/', async (c) => {
     return c.json({ message: 'Unable to load the verification queue.' }, 500);
   }
 
-  // Counts for the queue tabs
+  // Counts for the queue tabs: the same essays the list shows, including the
+  // subject filter (TC-VER-006)
   const counts: Record<string, number> = {};
   await Promise.all(
     ['pending', 'flagged', 'verified'].map(async (s) => {
-      const { count: n } = await supabaseAdmin
-        .from('bb_feedbacks_tbl')
-        .select('feedback_id, bb_user_submissions_tbl!inner ( word_count )', { count: 'exact', head: true })
-        .eq('feedback_status', s)
-        .gt('bb_user_submissions_tbl.word_count', 0);
+      let countQuery = supabaseAdmin
+        .from('bb_user_submissions_tbl')
+        .select('user_submission_id, bb_questions_tbl!inner ( question_subject_id ), bb_feedbacks_tbl!inner ( feedback_status )', { count: 'exact', head: true })
+        .eq('submission_status', 'submitted')
+        .gt('word_count', 0)
+        .eq('bb_feedbacks_tbl.feedback_status', s);
+      if (subjectId) countQuery = countQuery.eq('bb_questions_tbl.question_subject_id', subjectId);
+      const { count: n } = await countQuery;
       counts[s] = n || 0;
     })
   );

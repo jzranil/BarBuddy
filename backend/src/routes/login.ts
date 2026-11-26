@@ -156,21 +156,33 @@ async function findOrLinkProfile(authUser: User) {
   return created;
 }
 
-// "Chrome on Windows" from a User-Agent header
-function describeDevice(userAgent = '') {
-  const browser = /Edg\//.test(userAgent) ? 'Edge'
-    : /OPR\/|Opera/.test(userAgent) ? 'Opera'
-    : /Firefox\//.test(userAgent) ? 'Firefox'
-    : /Chrome\/|CriOS\//.test(userAgent) ? 'Chrome'
+// "Chrome on Windows (Computer)" from a User-Agent header, for Login History.
+// touchPoints comes from the login page (navigator.maxTouchPoints): iPads
+// ask for the desktop site and send a Mac User-Agent, but Macs have no touch
+// screen, so a "Mac" with touch is an iPad.
+export function describeDevice(userAgent = '', touchPoints = 0) {
+  const browser = /EdgiOS\/|EdgA\/|Edg\//.test(userAgent) ? 'Edge'
+    : /SamsungBrowser\//.test(userAgent) ? 'Samsung Internet'
+    : /OPR\/|OPiOS\/|Opera/.test(userAgent) ? 'Opera'
+    : /FxiOS\/|Firefox\//.test(userAgent) ? 'Firefox'
+    : /CriOS\/|Chrome\//.test(userAgent) ? 'Chrome'
     : /Safari\//.test(userAgent) ? 'Safari'
     : 'a browser';
-  const os = /iPhone|iPad|iPod/.test(userAgent) ? 'iOS'
+  const mac = /Macintosh|Mac OS X/.test(userAgent);
+  const iPad = /iPad/.test(userAgent) || (mac && !/iPhone|iPod/.test(userAgent) && touchPoints > 1);
+  const os = /iPhone|iPod/.test(userAgent) || iPad ? 'iOS'
     : /Android/.test(userAgent) ? 'Android'
     : /Windows/.test(userAgent) ? 'Windows'
-    : /Mac OS X|Macintosh/.test(userAgent) ? 'macOS'
+    : /CrOS/.test(userAgent) ? 'ChromeOS'
+    : mac ? 'macOS'
     : /Linux/.test(userAgent) ? 'Linux'
     : 'an unknown device';
-  return `${browser} on ${os}`;
+  const device = /iPhone|iPod/.test(userAgent) ? 'Phone'
+    : iPad ? 'Tablet'
+    : /Android/.test(userAgent) ? (/Mobile/.test(userAgent) ? 'Phone' : 'Tablet')
+    : ['Windows', 'ChromeOS', 'macOS', 'Linux'].includes(os) ? 'Computer'
+    : '';
+  return device ? `${browser} on ${os} (${device})` : `${browser} on ${os}`;
 }
 
 loginRoutes.post('/', async (c) => {
@@ -240,7 +252,8 @@ loginRoutes.post('/', async (c) => {
 
     // The device ends the entry ("… signed in on Chrome on Windows.") so
     // Settings → Login History can show it
-    await logEvent(user.user_id, 'auth', `${permission.user_permission_desc} signed in on ${describeDevice(c.req.header('User-Agent'))}.`);
+    const device = await c.req.json().catch(() => ({}));
+    await logEvent(user.user_id, 'auth', `${permission.user_permission_desc} signed in on ${describeDevice(c.req.header('User-Agent'), Number(device?.touchPoints) || 0)}.`);
 
     // A successful sign-in clears the failed-login count (TC-LOGIN-008)
     await clearLoginAttempts(user.user_id);

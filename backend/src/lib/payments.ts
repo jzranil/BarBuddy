@@ -110,7 +110,9 @@ export async function createPaymentLink(userId: string, subscriptionId: string) 
       description,
       reference,
       successUrl: `${payUrl(token)}?result=success`,
-      cancelUrl: payUrl(token),
+      // PayMongo's Cancel button: back to the Subscription page, which closes
+      // this link (TC-SUBS-027)
+      cancelUrl: `${publicAppUrl()}/subscription?payment=cancelled&link=${token}`,
       metadata: { payment_id: inserted.payment_id, reference },
     });
   } catch (err: any) {

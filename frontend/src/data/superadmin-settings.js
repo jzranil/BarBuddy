@@ -23,7 +23,7 @@ export function getZeroedAdminAccountDetails() {
     email,
     contactNumber: '',
     accountStatus: 'Active', // read-only — this is the currently signed-in admin's own account
-    dateCreated: '—', // BACKEND TODO: pull from Cognito user's created_at
+    dateCreated: '—', // filled from GET /api/user/profile (memberSince)
   };
 }
 

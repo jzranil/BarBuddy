@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import PortalLayout from '../../layouts/PortalLayout';
 import { useApi } from '../../lib/useApi';
 import { downloadSyllabusPdf, openSyllabusPdf } from '../../lib/useLawyerContent';
@@ -58,7 +59,20 @@ export default function ResourcesPage() {
 
       {(error || actionError) && <p role="alert" style={{ color: '#c0392b', fontSize: '13px' }}>{error || actionError}</p>}
       {!data && !error && <SkeletonCards count={3} height={130} min={280} />}
-      {data && resources.length === 0 && (
+      {/* Syllabi come with a review package (TC-RS-004) */}
+      {data?.locked && (
+        <div style={{ background: '#fff', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-md)', padding: '28px 24px', textAlign: 'center' }}>
+          <span className="material-symbols-outlined" style={{ color: 'var(--gold)', fontSize: '34px' }}>lock</span>
+          <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--navy)', margin: '8px 0 6px' }}>Syllabi are included in BarBuddy review packages</div>
+          <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '0 auto 16px', maxWidth: '460px' }}>
+            Choose a review package to read and download the official Bar syllabi, together with daily questions, practice sets and mock exams.
+          </p>
+          <Link to="/subscription" className="btn" style={{ background: 'var(--navy)', color: '#fff', fontSize: '13px', fontWeight: 600, padding: '9px 18px', borderRadius: '8px' }}>
+            View review packages
+          </Link>
+        </div>
+      )}
+      {data && !data.locked && resources.length === 0 && (
         <div style={{ background: '#fff', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-md)', padding: '24px', textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)' }}>
           {term ? `No syllabi match "${search}".` : 'No syllabi have been published yet.'}
         </div>

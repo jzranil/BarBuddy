@@ -1,4 +1,4 @@
-import { timeAgo } from '../../lib/format';
+import { formatDateTime, timeAgo } from '../../lib/format';
 import { Skeleton, SkeletonTableRows } from '../common/Skeleton';
 
 const AVATAR_COLORS = ['#2563eb', '#b91c1c', '#92400e', '#7c3aed', '#0f766e', '#be185d', '#1d4ed8', '#4d7c0f'];
@@ -71,7 +71,10 @@ export default function VerificationTable({ items, total, selectedId, onSelect, 
                       </span>
                     </div>
                   </td>
-                  <td style={{ padding: '14px 16px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{timeAgo(c.submittedAt)}</td>
+                  <td style={{ padding: '14px 16px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                    <div>{timeAgo(c.submittedAt)}</div>
+                    <div style={{ fontSize: '11px' }}>{formatDateTime(c.submittedAt)}</div>
+                  </td>
                   <td style={{ padding: '14px 16px' }}>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: status.color, fontSize: '12px', whiteSpace: 'nowrap' }}>
                       <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>{status.icon}</span>
