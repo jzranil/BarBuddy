@@ -79,7 +79,7 @@ export default function Footer({ variant = 'minimal' }) {
           </div>
           <p style={{ fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>mail</span>
-            <a href="mailto:barbuddysystem@gmail.com">barbuddysystem@gmail.com</a>
+            <a href="mailto:thebarbuddysystem.ph@gmail.com">thebarbuddysystem.ph@gmail.com</a>
           </p>
         </div>
       </div>

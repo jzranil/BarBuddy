@@ -562,9 +562,10 @@ adminRoutes.get('/payments', async (c) => {
 });
 
 // GET /api/admin/logs?level=&service=&search=&page=&limit=
-// Super Admins only: the log covers every user's activity (TC-SA-003)
+// Readable by Super Admins and Review Administrators: lawyers have their own
+// System Logs page at /lawyer/logs (TC-RASL-001 … 013)
 adminRoutes.get('/logs', async (c) => {
-  const auth = await requireUser(c, SUPER_ADMIN);
+  const auth = await requireUser(c, CONTENT_MANAGER_ROLES);
   if (auth.response) return auth.response;
 
   const page = Math.max(1, parseInt(c.req.query('page') || '1', 10) || 1);

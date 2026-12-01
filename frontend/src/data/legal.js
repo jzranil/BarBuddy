@@ -296,7 +296,7 @@ export const TERMS_OF_SERVICE = {
       blocks: [
         { type: 'p', text: 'For questions regarding these Terms and Conditions, please contact:' },
         { type: 'p', text: 'BarBuddy' },
-        { type: 'p', text: 'Email: barbuddysystem@gmail.com' },
+        { type: 'p', text: 'Email: thebarbuddysystem.ph@gmail.com' },
         { type: 'p', text: 'Contact Number: [Insert Contact Number]' },
       ],
     },
@@ -502,7 +502,7 @@ export const PRIVACY_POLICY = {
       heading: '13. Requesting Access, Correction, or Deletion',
       blocks: [
         { type: 'p', text: 'Users may contact BarBuddy to request access to or correction of their personal information or to exercise other applicable privacy rights. Requests may be submitted through:' },
-        { type: 'p', text: 'Email: barbuddysystem@gmail.com' },
+        { type: 'p', text: 'Email: thebarbuddysystem.ph@gmail.com' },
         { type: 'p', text: 'Contact Number: [Insert Number]' },
         { type: 'p', text: 'BarBuddy may request sufficient information to verify the identity of the requester before processing a privacy-related request.' },
       ],
@@ -560,7 +560,7 @@ export const PRIVACY_POLICY = {
       blocks: [
         { type: 'p', text: 'For questions, concerns, or requests relating to this Privacy Policy, please contact:' },
         { type: 'p', text: 'BarBuddy' },
-        { type: 'p', text: 'Email: barbuddysystem@gmail.com' },
+        { type: 'p', text: 'Email: thebarbuddysystem.ph@gmail.com' },
         { type: 'p', text: 'Contact Number: [Insert Contact Number]' },
       ],
     },
