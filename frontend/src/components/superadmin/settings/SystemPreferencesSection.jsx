@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import SettingsSectionCard from '../../common/settings/SettingsSectionCard';
 import SaveBar from '../../common/settings/SaveBar';
@@ -6,30 +6,67 @@ import ToggleSwitch from '../../common/settings/ToggleSwitch';
 import FormField from '../../common/FormField';
 import Button from '../../Button';
 import { getDefaultSystemPreferences, TIME_ZONE_OPTIONS } from '../../../data/superadmin-settings';
+import { apiRequest } from '../../../lib/api';
+import { confirmAction } from '../../../lib/swal';
+import { validateEmail } from '../../../lib/validation';
 
-const INITIAL_PREFS = getDefaultSystemPreferences();
-
+// Saved in bb_settings_tbl (GET/PUT /api/admin/settings/system). Maintenance
+// Mode blocks reviewees and Review Administrators until it is turned off.
 export default function SystemPreferencesSection() {
   const navigate = useNavigate();
-  const [prefs, setPrefs] = useState(INITIAL_PREFS);
-  const [saved, setSaved] = useState(false);
+  const [prefs, setPrefs] = useState(getDefaultSystemPreferences);
+  const [savedPrefs, setSavedPrefs] = useState(null);
+  const [timeZones, setTimeZones] = useState(TIME_ZONE_OPTIONS);
+  const [justSaved, setJustSaved] = useState(false);
+  const [error, setError] = useState('');
 
-  const dirty = JSON.stringify(prefs) !== JSON.stringify(INITIAL_PREFS);
+  useEffect(() => {
+    apiRequest('/admin/settings/system')
+      .then((r) => {
+        setPrefs(r.preferences);
+        setSavedPrefs(r.preferences);
+        if (r.timeZones?.length) setTimeZones(r.timeZones);
+      })
+      .catch((err) => setError(err.message));
+  }, []);
+
+  const loading = !savedPrefs && !error;
+  const dirty = Boolean(savedPrefs) && JSON.stringify(prefs) !== JSON.stringify(savedPrefs);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setPrefs((p) => ({ ...p, [name]: value }));
-    setSaved(false);
+    setJustSaved(false);
+    setError('');
   };
 
   const toggleMaintenance = (value) => {
     setPrefs((p) => ({ ...p, maintenanceMode: value }));
-    setSaved(false);
+    setJustSaved(false);
   };
 
-  const handleSave = () => {
-    // BACKEND TODO: PUT /api/admin/system-preferences with `prefs`.
-    setSaved(true);
+  const handleSave = async () => {
+    if (!prefs.platformName.trim()) return setError('Platform name is required.');
+    const emailError = validateEmail(prefs.systemEmail);
+    if (emailError) return setError(emailError.replace('Email address', 'System email'));
+
+    const turningOn = prefs.maintenanceMode && !savedPrefs.maintenanceMode;
+    const confirmed = await confirmAction(
+      turningOn
+        ? { title: 'Turn on Maintenance Mode?', text: 'Reviewees and Review Administrators are signed out of BarBuddy and cannot sign in until you turn it off.', confirmText: 'Yes, turn it on' }
+        : { title: 'Save system preferences?', confirmText: 'Yes, save' },
+    );
+    if (!confirmed) return;
+
+    setError('');
+    try {
+      const result = await apiRequest('/admin/settings/system', { method: 'PUT', body: prefs });
+      setPrefs(result.preferences);
+      setSavedPrefs(result.preferences);
+      setJustSaved(true);
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
   return (
@@ -43,9 +80,9 @@ export default function SystemPreferencesSection() {
         General Settings
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '4px 20px', marginBottom: '22px' }}>
-        <FormField label="Platform Name" name="platformName" value={prefs.platformName} onChange={handleChange} />
-        <FormField label="System Email" type="email" name="systemEmail" value={prefs.systemEmail} onChange={handleChange} />
-        <FormField label="Time Zone" type="select" name="timeZone" value={prefs.timeZone} onChange={handleChange} options={TIME_ZONE_OPTIONS} />
+        <FormField label="Platform Name" name="platformName" value={prefs.platformName} onChange={handleChange} loading={loading} />
+        <FormField label="System Email" type="email" name="systemEmail" value={prefs.systemEmail} onChange={handleChange} loading={loading} />
+        <FormField label="Time Zone" type="select" name="timeZone" value={prefs.timeZone} onChange={handleChange} options={timeZones} loading={loading} />
       </div>
 
       <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '12px' }}>
@@ -55,8 +92,8 @@ export default function SystemPreferencesSection() {
         <ConfigLink
           icon="quiz"
           title="Daily Question Configuration"
-          description="Manage how daily practice questions are generated and scheduled."
-          onClick={() => navigate('/coming-soon', { state: { title: 'Daily Question Configuration', description: 'Daily question scheduling controls will live here.' } })}
+          description="Set how many daily questions reviewees get and their time limits (Assessment Settings below)."
+          onClick={() => document.getElementById('assessment-settings')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
         />
         <ConfigLink
           icon="fact_check"
@@ -87,7 +124,8 @@ export default function SystemPreferencesSection() {
         </div>
       </div>
 
-      <SaveBar dirty={dirty} saved={saved} onSave={handleSave} />
+      {error && <p role="alert" style={{ color: '#c0392b', fontSize: '13px', margin: '14px 0 0' }}>{error}</p>}
+      <SaveBar dirty={dirty} saved={justSaved} onSave={handleSave} />
     </SettingsSectionCard>
   );
 }

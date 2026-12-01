@@ -8,7 +8,7 @@ export default function SuperAdminLayout({ children }) {
   useRequireSession('superadmin');
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
+    <div style={{ minHeight: 'var(--vh)', background: 'var(--bg)' }}>
       <SuperAdminTopbar />
       <div className="app-body" style={{ display: 'flex' }}>
         <SuperAdminSidebar />

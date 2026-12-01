@@ -50,7 +50,7 @@ export default function Sidebar() {
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        minHeight: 'calc(100vh - 65px)', // 65px = topbar height
+        minHeight: 'calc(var(--vh) - 65px)', // 65px = topbar height
       }}
     >
       <nav style={{ padding: '20px 12px', display: 'grid', gap: '4px' }}>

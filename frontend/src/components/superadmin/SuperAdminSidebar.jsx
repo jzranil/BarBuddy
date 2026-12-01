@@ -42,7 +42,7 @@ export default function SuperAdminSidebar() {
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        minHeight: 'calc(100vh - 65px)',
+        minHeight: 'calc(var(--vh) - 65px)',
       }}
     >
       <nav style={{ padding: '20px 12px', display: 'grid', gap: '4px' }}>

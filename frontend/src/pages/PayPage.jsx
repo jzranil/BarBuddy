@@ -52,7 +52,7 @@ export default function PayPage() {
   }, [pending, returned, timedOut, token, apply]);
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '40px 16px' }}>
+    <div style={{ minHeight: 'var(--vh)', background: 'var(--bg)', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '40px 16px' }}>
       <Link to="/" style={{ marginBottom: '24px' }} aria-label="BarBuddy home">
         <BrandLogo height={36} />
       </Link>

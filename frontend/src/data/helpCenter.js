@@ -656,7 +656,7 @@ export const HELP_CATEGORIES = [
       {
         id: 'change-font-size',
         question: 'Can I change the font size?',
-        content: [{ type: 'p', text: 'If available, you can change the font size under Settings → Appearance → Font Size. This allows you to select the interface size that is most comfortable for you.' }],
+        content: [{ type: 'p', text: 'Yes. Go to Settings → Appearance → Font Size and choose Small, Medium or Large. The whole interface resizes right away, and BarBuddy remembers your choice on this browser.' }],
       },
     ],
   },

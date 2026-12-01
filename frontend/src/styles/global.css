@@ -226,7 +226,7 @@ input:focus-visible {
    Forms (Login / Signup)
    ============================================ */
 .auth-shell {
-  min-height: calc(100vh - 68px);
+  min-height: calc(var(--vh) - 68px);
   display: flex;
   align-items: center;
   justify-content: center;

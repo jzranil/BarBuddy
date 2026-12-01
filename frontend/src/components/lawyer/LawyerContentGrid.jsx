@@ -9,7 +9,7 @@ import { SkeletonCards } from '../../components/common/Skeleton';
 // Question bank + syllabus cards shared by the Lawyer Desk and the
 // Questionnaire Management page.
 // content:  result of useLawyerContent()
-// tab:      'All' | 'Question Bank' | 'Syllabi'
+// tab:      'All' | 'Question Bank' | 'Syllabi' | 'Archived' (archived syllabi only)
 // limit:    show at most this many cards (dashboard preview)
 // footer:   extra node rendered as the last grid cell (e.g. "Import" card)
 export default function LawyerContentGrid({ content, tab = 'All', searchTerm = '', viewMode = 'grid', limit, footer }) {
@@ -20,8 +20,8 @@ export default function LawyerContentGrid({ content, tab = 'All', searchTerm = '
   const term = searchTerm.trim().toLowerCase();
 
   const cards = [
-    ...(tab === 'Syllabi' ? [] : content.questionCards),
-    ...(tab === 'Question Bank' ? [] : content.syllabusCards.filter((c) => tab === 'Syllabi' || !c.isArchived)),
+    ...(tab === 'All' || tab === 'Question Bank' ? content.questionCards : []),
+    ...(tab === 'Question Bank' ? [] : content.syllabusCards.filter((c) => (tab === 'Archived' ? c.isArchived : !c.isArchived))),
   ].filter((card) => !term || card.title.toLowerCase().includes(term) || card.subject.toLowerCase().includes(term));
 
   const visible = limit ? cards.slice(0, limit) : cards;
@@ -100,8 +100,10 @@ export default function LawyerContentGrid({ content, tab = 'All', searchTerm = '
           <p style={{ fontSize: '13px', color: 'var(--text-muted)', gridColumn: '1 / -1', margin: 0 }}>
             {term
               ? `Nothing matches "${searchTerm}".`
-              : tab === 'Syllabi'
-                ? 'No syllabus PDFs have been uploaded yet.'
+              : tab === 'Archived'
+                ? 'No archived syllabi. Archived syllabi are hidden from reviewees and can be restored here.'
+                : tab === 'Syllabi'
+                ? 'No active syllabus PDFs. Upload one, or restore one from Archived.'
                 : 'No questions yet. Import a CSV to build the question bank.'}
           </p>
         )}

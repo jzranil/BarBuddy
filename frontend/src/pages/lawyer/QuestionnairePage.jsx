@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import LawyerLayout from '../../layouts/LawyerLayout';
 import LawyerContentGrid from '../../components/lawyer/LawyerContentGrid';
 import QuestionBankModal from '../../components/lawyer/QuestionBankModal';
@@ -9,12 +10,22 @@ import { CONTENT_TABS } from '../../data/lawyer';
 
 export default function QuestionnairePage() {
   const [activeTab, setActiveTab] = useState('All');
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchParams] = useSearchParams();
+  const headerSearch = searchParams.get('q') || '';
+  const [searchTerm, setSearchTerm] = useState(headerSearch);
   const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
   const [csvModalOpen, setCsvModalOpen] = useState(false);
   const [syllabusModalOpen, setSyllabusModalOpen] = useState(false);
   const [questionSearch, setQuestionSearch] = useState(null);
   const content = useLawyerContent();
+
+  // A new search from the header (LawyerTopbar) fills in this page's search
+  const [lastHeaderSearch, setLastHeaderSearch] = useState(headerSearch);
+  if (headerSearch !== lastHeaderSearch) {
+    setLastHeaderSearch(headerSearch);
+    setSearchTerm(headerSearch);
+    if (headerSearch) setActiveTab('All');
+  }
 
   return (
     <LawyerLayout>
@@ -66,6 +77,15 @@ export default function QuestionnairePage() {
           <IconButton icon="view_list" label="List view" active={viewMode === 'list'} onClick={() => setViewMode('list')} />
         </div>
       </div>
+
+      {searchTerm.trim() && (
+        <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '-8px 0 16px' }}>
+          Showing subjects and syllabi matching &ldquo;{searchTerm.trim()}&rdquo;.{' '}
+          <button type="button" onClick={() => setQuestionSearch(searchTerm.trim())} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--navy)', fontWeight: 600, textDecoration: 'underline', cursor: 'pointer', fontSize: '13px' }}>
+            Search question text instead
+          </button>
+        </p>
+      )}
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: '20px', borderBottom: '1px solid var(--card-border)', marginBottom: '20px' }}>

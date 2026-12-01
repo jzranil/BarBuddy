@@ -54,7 +54,7 @@ export const ADMIN_NOTIFICATION_OPTIONS = [
 export function getDefaultSystemPreferences() {
   return {
     platformName: 'BarBuddy',
-    systemEmail: 'no-reply@barbuddy.ai',
+    systemEmail: 'thebarbuddysystem.ph@gmail.com',
     timeZone: 'Asia/Manila (UTC+8)',
     maintenanceMode: false,
   };

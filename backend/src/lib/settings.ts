@@ -82,3 +82,60 @@ export async function saveMockUnlockRule(value: MockUnlockRule, userId: string) 
   });
   if (error) throw error;
 }
+
+// Settings → System Preferences (Super Admin): platform-wide values stored as
+// system.preferences. Maintenance Mode blocks every role except Super Admin,
+// both at sign-in (lib/loginLockout.ts) and on every API call (lib/auth.ts).
+export const TIME_ZONES = ['Asia/Manila (UTC+8)', 'UTC', 'America/Los_Angeles (UTC-8)', 'America/New_York (UTC-5)'];
+
+export type SystemPreferences = {
+  platformName: string;
+  systemEmail: string;
+  timeZone: string;
+  maintenanceMode: boolean;
+};
+
+export const DEFAULT_SYSTEM_PREFERENCES: SystemPreferences = {
+  platformName: 'BarBuddy',
+  systemEmail: 'thebarbuddysystem.ph@gmail.com',
+  timeZone: TIME_ZONES[0],
+  maintenanceMode: false,
+};
+
+export const MAINTENANCE_MESSAGE = 'BarBuddy is under maintenance. Please try again later.';
+
+// Maintenance Mode is checked on every request, so it is cached briefly;
+// turning it on or off takes effect within this long on every server
+const MAINTENANCE_CACHE_MS = 15_000;
+let maintenanceCache: { value: boolean; at: number } | null = null;
+
+export async function getSystemPreferences(): Promise<SystemPreferences> {
+  const { data, error } = await supabaseAdmin.from('bb_settings_tbl').select('setting_value').eq('setting_key', 'system.preferences').maybeSingle();
+  if (error) throw error;
+  const prefs = { ...DEFAULT_SYSTEM_PREFERENCES, ...((data?.setting_value as Partial<SystemPreferences>) || {}) };
+  maintenanceCache = { value: prefs.maintenanceMode === true, at: Date.now() };
+  return prefs;
+}
+
+export async function saveSystemPreferences(value: SystemPreferences, userId: string) {
+  const { error } = await supabaseAdmin.from('bb_settings_tbl').upsert({
+    setting_key: 'system.preferences',
+    setting_value: value,
+    updated_by: userId,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) throw error;
+  maintenanceCache = { value: value.maintenanceMode, at: Date.now() };
+}
+
+// If the setting can't be read, BarBuddy stays open rather than locking
+// everyone out
+export async function maintenanceModeOn() {
+  if (maintenanceCache && Date.now() - maintenanceCache.at < MAINTENANCE_CACHE_MS) return maintenanceCache.value;
+  try {
+    return (await getSystemPreferences()).maintenanceMode;
+  } catch (error: any) {
+    console.error('Maintenance Mode not checked:', error?.message || error);
+    return false;
+  }
+}

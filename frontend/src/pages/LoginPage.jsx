@@ -51,8 +51,12 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  // Sent here from a page that needs a login (e.g. the daily questions email link)
-  const [infoMessage, setInfoMessage] = useState(() => (searchParams.get('next') ? 'Please log in to continue. You will be taken back to the page you opened.' : ''));
+  // Sent here from a page that needs a login (e.g. the daily questions email
+  // link), or signed out because a Super Admin turned on Maintenance Mode
+  const [infoMessage, setInfoMessage] = useState(() => {
+    if (searchParams.get('maintenance')) return 'BarBuddy is under maintenance. Please try again later.';
+    return searchParams.get('next') ? 'Please log in to continue. You will be taken back to the page you opened.' : '';
+  });
   const [unconfirmedEmail, setUnconfirmedEmail] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
 

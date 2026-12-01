@@ -6,6 +6,7 @@ import { logEvent } from '../lib/logs';
 import { identify } from '../lib/auth';
 import type { CognitoIdentity } from '../lib/cognito';
 import { clearLoginAttempts, loginLockStatus } from '../lib/loginLockout';
+import { MAINTENANCE_MESSAGE, maintenanceModeOn } from '../lib/settings';
 
 export const loginRoutes = new Hono();
 
@@ -242,6 +243,12 @@ loginRoutes.post('/', async (c) => {
 
     if (permissionError || !permission) {
       return c.json({ error: 'User permission not found.' }, 403);
+    }
+
+    // Maintenance Mode (Settings → System Preferences): only Super Admins
+    // can sign in (TC-SETSA-018)
+    if (String(permission.user_permission_desc || '').trim().toLowerCase() !== 'super admin' && (await maintenanceModeOn())) {
+      return c.json({ error: MAINTENANCE_MESSAGE, maintenance: true }, 503);
     }
 
     // STEP 6: Record last activity

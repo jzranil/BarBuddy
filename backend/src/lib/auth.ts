@@ -3,6 +3,7 @@ import type { Context } from 'hono';
 import type { User } from '@supabase/supabase-js';
 import { supabase, supabaseAdmin } from './supabase';
 import { verifyCognitoToken, type CognitoIdentity } from './cognito';
+import { MAINTENANCE_MESSAGE, maintenanceModeOn } from './settings';
 
 export type AuthedProfile = {
   user_id: string;
@@ -82,6 +83,12 @@ export async function requireUser(c: Context, roles?: string[]): Promise<AuthRes
 
   if (roles && !roles.includes(role.toLowerCase())) {
     return { response: c.json({ message: 'You do not have permission to do this.' }, 403) };
+  }
+
+  // Maintenance Mode (Settings → System Preferences): only Super Admins
+  // keep access (TC-SETSA-018)
+  if (role.toLowerCase() !== 'super admin' && (await maintenanceModeOn())) {
+    return { response: c.json({ message: MAINTENANCE_MESSAGE, maintenance: true }, 503) };
   }
 
   return {

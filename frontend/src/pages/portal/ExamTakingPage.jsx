@@ -532,13 +532,10 @@ export default function ExamTakingPage() {
             )}
 
             <div className="bb-exam-editor">
+              {/* Answers are plain text (like the handwritten Bar exam): Gemini's
+                  ALAC review, word counts and lawyer highlights all read the
+                  text as typed, so there is no bold/italic/underline (TC-ASS-018) */}
               <div className="bb-exam-toolbar" role="toolbar" aria-label="Answer formatting">
-                {['format_bold', 'format_italic', 'format_underlined'].map((icon) => (
-                  <button key={icon} className="bb-exam-tool" disabled title="Answers are saved as plain text" aria-label={icon.replace('format_', '')}>
-                    <span className="material-symbols-outlined">{icon}</span>
-                  </button>
-                ))}
-                <span className="bb-exam-tool-gap" />
                 <button className="bb-exam-tool" onClick={() => toggleList('bullet')} disabled={inReading} title="Bulleted list" aria-label="Bulleted list">
                   <span className="material-symbols-outlined">format_list_bulleted</span>
                 </button>

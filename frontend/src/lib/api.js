@@ -1,4 +1,4 @@
-import { getSession } from './cognito';
+import { getSession, signOut } from './cognito';
 import { loginPathFor } from './session';
 
 const isLocalHost = (host) => ['localhost', '127.0.0.1', '[::1]'].includes(host);
@@ -54,6 +54,14 @@ export async function apiRequest(path, { method = 'GET', body, auth = true } = {
     result = await response.json();
   } catch {
     // Non-JSON response; handled below
+  }
+
+  // Maintenance Mode (Super Admin → System Preferences): sign out and show
+  // the notice on the login page
+  if (response.status === 503 && result.maintenance && auth) {
+    await signOut();
+    localStorage.removeItem('user');
+    if (!window.location.pathname.startsWith('/login')) window.location.assign('/login?maintenance=1');
   }
 
   if (!response.ok) {

@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { supabaseAdmin } from '../lib/supabase';
 import { CONTENT_MANAGER_ROLES, requireUser } from '../lib/auth';
 import { logEvent } from '../lib/logs';
-import { getAssessmentConfig, getMockUnlockRule, saveAssessmentConfig, saveMockUnlockRule, type AssessmentType } from '../lib/settings';
+import { getAssessmentConfig, getMockUnlockRule, getSystemPreferences, saveAssessmentConfig, saveMockUnlockRule, saveSystemPreferences, TIME_ZONES, type AssessmentType } from '../lib/settings';
 import { runDailyRollout } from '../lib/rollout';
 import { appUrl, invitationEmail, sendMail } from '../lib/mailer';
 import { adminPayment, PAYMENT_COLUMNS } from '../lib/payments';
@@ -140,17 +140,27 @@ async function sendInvitation(invite: InviteInput) {
     user_email: invite.email,
     updated_at: new Date().toISOString(),
   };
-  const { error } = existing
-    ? await supabaseAdmin.from('bb_users_tbl').update(profile).eq('user_id', existing.user_id)
-    : await supabaseAdmin.from('bb_users_tbl').insert({ ...profile, user_status: 'ACTIVE', user_progress: 0, user_attempts: 0, is_archived: false });
+  const { data: created, error } = existing
+    ? await supabaseAdmin.from('bb_users_tbl').update(profile).eq('user_id', existing.user_id).select('user_id').maybeSingle()
+    : await supabaseAdmin.from('bb_users_tbl').insert({ ...profile, user_status: 'ACTIVE', user_progress: 0, user_attempts: 0, is_archived: false }).select('user_id').single();
   if (error) return { status: 'failed' as const, message: error.message };
+
+  // A new invitee whose email could not be sent is removed again, so a
+  // failed invitation leaves nothing behind and can simply be retried
+  const undo = async () => {
+    if (!existing && created?.user_id) await supabaseAdmin.from('bb_users_tbl').delete().eq('user_id', created.user_id);
+  };
 
   const params = new URLSearchParams({ invite: '1', email: invite.email, first: invite.firstName, last: invite.lastName });
   const role = ASSIGNABLE_ROLES.find((r) => r.id === invite.permissionId)!.name;
   try {
     const sent = await sendMail(invite.email, invitationEmail({ name: invite.firstName, role, link: `${appUrl()}/signup?${params}` }));
-    if (!sent.sent) return { status: 'failed' as const, message: sent.reason };
+    if (!sent.sent) {
+      await undo();
+      return { status: 'failed' as const, message: sent.reason };
+    }
   } catch (err: any) {
+    await undo();
     return { status: 'failed' as const, message: `email could not be sent (${err?.message || 'SMTP error'})` };
   }
   return { status: existing ? ('resent' as const) : ('invited' as const), message: existing ? 'invitation sent again' : 'invitation sent' };
@@ -172,7 +182,9 @@ adminRoutes.post('/users', async (c) => {
   return c.json({ message: `Invitation sent to ${invite.email}. They can register from the link in the email.` }, 201);
 });
 
-// POST /api/admin/users/bulk-invite — { invites: [{ email, firstName, lastName, role }] } (up to 200)
+// POST /api/admin/users/bulk-invite — { invites: [{ email, firstName, lastName, role }] }
+// The page sends a file of up to 200 in batches of 20; one request takes at
+// most 50, so it ends inside API Gateway's 30-second limit
 // role: "reviewee" (default) or "lawyer" / "review administrator"
 adminRoutes.post('/users/bulk-invite', async (c) => {
   const auth = await requireUser(c, SUPER_ADMIN);
@@ -181,7 +193,7 @@ adminRoutes.post('/users/bulk-invite', async (c) => {
   const body = await c.req.json().catch(() => null);
   const rows: any[] = Array.isArray(body?.invites) ? body.invites : [];
   if (rows.length === 0) return c.json({ error: 'The file has no invitations.' }, 400);
-  if (rows.length > 200) return c.json({ error: 'Invite at most 200 people per file.' }, 400);
+  if (rows.length > 50) return c.json({ error: 'Send at most 50 invitations per request.' }, 400);
 
   const seen = new Set<string>();
   const results: { row: number; email: string; status: string; message?: string }[] = [];
@@ -648,12 +660,53 @@ adminRoutes.put('/settings/assessments', async (c) => {
   return c.json({ message: 'Assessment settings saved.', config: await getAssessmentConfig(), mockUnlock: await getMockUnlockRule() });
 });
 
+// GET /api/admin/settings/system — Settings → System Preferences
+adminRoutes.get('/settings/system', async (c) => {
+  const auth = await requireUser(c, SUPER_ADMIN);
+  if (auth.response) return auth.response;
+  return c.json({ preferences: await getSystemPreferences(), timeZones: TIME_ZONES });
+});
+
+// PUT /api/admin/settings/system — { platformName, systemEmail, timeZone, maintenanceMode }
+// (TC-SETSA-014 … 018)
+adminRoutes.put('/settings/system', async (c) => {
+  const auth = await requireUser(c, SUPER_ADMIN);
+  if (auth.response) return auth.response;
+
+  const body = await c.req.json().catch(() => null);
+  const platformName = String(body?.platformName ?? '').trim();
+  const systemEmail = String(body?.systemEmail ?? '').trim().toLowerCase();
+  const timeZone = String(body?.timeZone ?? '');
+
+  if (!platformName || platformName.length > 60) return c.json({ error: 'Platform name must be 1-60 characters.' }, 400);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(systemEmail) || systemEmail.length > 254) {
+    return c.json({ error: 'Enter a valid system email address.' }, 400);
+  }
+  if (!TIME_ZONES.includes(timeZone)) return c.json({ error: 'Choose a time zone from the list.' }, 400);
+  if (typeof body?.maintenanceMode !== 'boolean') return c.json({ error: 'Maintenance Mode must be on or off.' }, 400);
+
+  const before = await getSystemPreferences();
+  const preferences = { platformName, systemEmail, timeZone, maintenanceMode: body.maintenanceMode };
+  await saveSystemPreferences(preferences, auth.profile.user_id);
+
+  await logEvent(auth.profile.user_id, 'settings', 'Updated System Preferences.');
+  if (before.maintenanceMode !== preferences.maintenanceMode) {
+    await logEvent(
+      auth.profile.user_id,
+      'settings',
+      preferences.maintenanceMode ? 'Turned Maintenance Mode on: only Super Admins can use BarBuddy.' : 'Turned Maintenance Mode off.',
+      preferences.maintenanceMode ? 'WARNING' : 'INFO',
+    );
+  }
+  return c.json({ message: 'System preferences saved.', preferences });
+});
+
 // POST /api/admin/rollout/run — release (and email) today's daily questions now.
 // The same job runs automatically every day at 7:00 AM Philippine time.
 adminRoutes.post('/rollout/run', async (c) => {
   const auth = await requireUser(c, SUPER_ADMIN);
   if (auth.response) return auth.response;
-  const totals = await runDailyRollout();
+  const totals = await runDailyRollout({ retry: false });
   await logEvent(auth.profile.user_id, 'rollout', `Ran the daily rollout manually (${totals.released} released, ${totals.emailed} emailed).`);
   return c.json({ message: `Released ${totals.released} daily set(s); emailed ${totals.emailed}.`, totals });
 });

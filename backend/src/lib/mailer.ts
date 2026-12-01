@@ -25,6 +25,11 @@ function getTransport() {
       port,
       secure: port === 465,
       auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+      // Fail fast instead of nodemailer's 2-minute defaults, so one stuck
+      // connection can't use up a scheduled run (the rollout retries)
+      connectionTimeout: 15_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 30_000,
     });
   }
   return transport;

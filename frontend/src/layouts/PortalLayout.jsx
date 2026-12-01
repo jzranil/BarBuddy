@@ -8,7 +8,7 @@ export default function PortalLayout({ children }) {
   useRequireSession('reviewee');
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
+    <div style={{ minHeight: 'var(--vh)', background: 'var(--bg)' }}>
       <Topbar />
       <div className="app-body" style={{ display: 'flex' }}>
         <Sidebar />

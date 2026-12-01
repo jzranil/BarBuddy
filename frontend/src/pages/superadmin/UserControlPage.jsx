@@ -377,12 +377,18 @@ const pick = (row, ...keys) => {
   return '';
 };
 
+// Invitations go out in batches: each request sends this many emails, so it
+// finishes well inside API Gateway's 30-second limit (TC-USERSA-07)
+const INVITE_BATCH = 20;
+const MAX_INVITES = 200;
+
 function BulkInviteModal({ onClose, onDone }) {
   const fileRef = useRef(null);
   const [rows, setRows] = useState(null);
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
+  const [progress, setProgress] = useState(0);
   const [results, setResults] = useState(null);
 
   const readFile = (file) => {
@@ -404,12 +410,16 @@ function BulkInviteModal({ onClose, onDone }) {
           }))
           .filter((r) => r.email || r.firstName || r.lastName);
         if (parsed.length === 0) return setError('No rows found. Use the template: email, first_name, last_name, role.');
-        if (parsed.length > 200) return setError('Invite at most 200 people per file.');
+        if (parsed.length > MAX_INVITES) {
+          return setError(`This file has ${parsed.length} rows. Invite at most ${MAX_INVITES} people per file. No invitations were sent.`);
+        }
+        const seen = new Set();
         setRows(
-          parsed.map((r) => ({
-            ...r,
-            problem: validateEmail(r.email) || validateName(r.firstName, 'First name') || validateName(r.lastName, 'Last name') || '',
-          }))
+          parsed.map((r) => {
+            const problem = validateEmail(r.email) || validateName(r.firstName, 'First name') || validateName(r.lastName, 'Last name') || (seen.has(r.email) ? 'Listed more than once in this file.' : '');
+            seen.add(r.email);
+            return { ...r, problem };
+          })
         );
       },
       error: () => setError('The file could not be read.'),
@@ -426,15 +436,28 @@ function BulkInviteModal({ onClose, onDone }) {
     });
     if (!ok) return;
     setSending(true);
+    setProgress(0);
     setError('');
+    const summary = { invited: 0, exists: 0, invalid: 0, failed: 0 };
+    const all = [];
     try {
-      const result = await apiRequest('/admin/users/bulk-invite', { method: 'POST', body: { invites: valid } });
-      setResults(result);
-      onDone(result.message);
+      for (let start = 0; start < valid.length; start += INVITE_BATCH) {
+        const batch = valid.slice(start, start + INVITE_BATCH);
+        const result = await apiRequest('/admin/users/bulk-invite', { method: 'POST', body: { invites: batch } });
+        for (const key of Object.keys(summary)) summary[key] += result.summary?.[key] || 0;
+        all.push(...result.results.map((r) => ({ ...r, row: r.row + start })));
+        setProgress(start + batch.length);
+      }
     } catch (err) {
-      setError(err.message);
+      // Batches already sent stay sent; the rest are listed as not sent
+      setError(`${err.message} ${all.length} of ${valid.length} were processed before this; the rest were not sent.`);
     } finally {
       setSending(false);
+    }
+    if (all.length) {
+      const message = `${summary.invited} invitation(s) sent.`;
+      setResults({ message, summary, results: all });
+      onDone(message);
     }
   };
 
@@ -491,7 +514,7 @@ function BulkInviteModal({ onClose, onDone }) {
         <button type="button" onClick={onClose} style={outlineButtonStyle}>{results ? 'Close' : 'Cancel'}</button>
         {!results && (
           <button type="button" onClick={send} disabled={sending || valid.length === 0} style={{ ...navyButtonStyle, opacity: sending || valid.length === 0 ? 0.6 : 1 }}>
-            {sending ? 'Sending...' : `Send ${valid.length} Invitation${valid.length === 1 ? '' : 's'}`}
+            {sending ? `Sending ${progress} of ${valid.length}...` : `Send ${valid.length} Invitation${valid.length === 1 ? '' : 's'}`}
           </button>
         )}
       </div>

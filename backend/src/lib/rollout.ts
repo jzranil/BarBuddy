@@ -233,7 +233,7 @@ export async function emailDailySet(userId: string, assessmentId: string, subscr
   } catch (error: any) {
     console.error('Daily email error:', error?.message || error);
     await logEvent(userId, 'rollout', `Daily questions email to ${user.user_email} failed: ${error?.message || 'unknown error'}`, 'ERROR');
-    return { sent: false, reason: 'The email could not be sent. Check the SMTP settings in backend/.env.' };
+    return { sent: false, reason: 'The email could not be sent. Check the SMTP settings in backend/.env.', retryable: true };
   }
 
   await supabaseAdmin.from('bb_assessments_tbl').update({ email_sent_at: new Date().toISOString() }).eq('assessment_id', assessmentId);
@@ -249,7 +249,7 @@ export async function rolloutForUser(userId: string, options: { email: boolean; 
   const set = await createDailySet(userId, subscription);
   if (!set.assessmentId) return { status: 'exhausted' as const };
 
-  let email: { sent: boolean; reason?: string; to?: string } = { sent: false, reason: 'skipped' };
+  let email: { sent: boolean; reason?: string; to?: string; retryable?: boolean } = { sent: false, reason: 'skipped' };
   if (options.email) {
     const today = await todaysDailySet(userId);
     // The 7 AM email follows Settings → Notifications; asking for it again (resend) always sends
@@ -262,8 +262,19 @@ export async function rolloutForUser(userId: string, options: { email: boolean; 
   return { status: set.created ? ('released' as const) : ('existing' as const), assessmentId: set.assessmentId, email };
 }
 
-// Runs at 7:00 AM Manila for every reviewee with an active package
-export async function runDailyRollout() {
+// Emails that hit a send error (SMTP timeout, throttling) are tried again
+// after these waits; anything still failing is in the logs as an ERROR and
+// can be resent from the reviewee's dashboard or Settings → Assessment Settings
+const EMAIL_RETRY_WAITS_MS = [30_000, 60_000];
+// Stop retrying with this much of the scheduled Lambda's 5 minutes used
+const RETRY_BUDGET_MS = 3.5 * 60_000;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Runs at 7:00 AM Manila for every reviewee with an active package.
+// retry: false for the admin's "Run rollout now" button, which must answer
+// within API Gateway's 30 seconds
+export async function runDailyRollout({ retry = true } = {}) {
+  const startedAt = Date.now();
   const { data: users, error } = await supabaseAdmin
     .from('bb_users_tbl')
     .select('user_id')
@@ -273,16 +284,36 @@ export async function runDailyRollout() {
     .gte('user_subscription_expiry', new Date().toISOString());
   if (error) throw error;
 
-  const totals = { reviewees: users?.length ?? 0, released: 0, emailed: 0, failed: 0 };
-  for (const { user_id } of users || []) {
-    try {
-      const result = await rolloutForUser(user_id, { email: true });
-      if (result.status === 'released') totals.released += 1;
-      if ('email' in result && result.email?.sent) totals.emailed += 1;
-    } catch (err: any) {
-      totals.failed += 1;
-      console.error('Rollout error for', user_id, err?.message || err);
+  const totals = { reviewees: users?.length ?? 0, released: 0, emailed: 0, failed: 0, retried: 0 };
+
+  // One pass over the given reviewees; returns those to try again
+  const pass = async (userIds: string[]) => {
+    const again: string[] = [];
+    for (const userId of userIds) {
+      try {
+        // Skips sets already released and emails already sent today
+        const result = await rolloutForUser(userId, { email: true });
+        if (result.status === 'released') totals.released += 1;
+        if ('email' in result && result.email?.sent) totals.emailed += 1;
+        else if ('email' in result && result.email?.retryable) again.push(userId);
+      } catch (err: any) {
+        console.error('Rollout error for', userId, err?.message || err);
+        again.push(userId);
+      }
     }
+    return again;
+  };
+
+  let pending = await pass((users || []).map((u) => u.user_id));
+  for (const wait of retry ? EMAIL_RETRY_WAITS_MS : []) {
+    if (pending.length === 0 || Date.now() - startedAt + wait > RETRY_BUDGET_MS) break;
+    await sleep(wait);
+    totals.retried += pending.length;
+    pending = await pass(pending);
+  }
+  totals.failed = pending.length;
+  if (pending.length) {
+    await logEvent(null, 'rollout', `Daily rollout: ${pending.length} reviewee(s) still not emailed after retrying.`, 'ERROR');
   }
   console.log(`[rollout ${manilaDate()}] ${JSON.stringify(totals)}`);
   return totals;

@@ -126,12 +126,16 @@ export function HighlightToolbar({ highlights, onAdd, onRecolor, onRemove }) {
         setActive(null);
         return;
       }
-      const rect = anchor.getBoundingClientRect();
+      // Screen positions include the font-size zoom (index.css), while the
+      // toolbar's top/left get zoomed again, so divide it back out
+      const zoom = document.documentElement.currentCSSZoom || 1;
+      const box = anchor.getBoundingClientRect();
+      const rect = { top: box.top / zoom, bottom: box.bottom / zoom, left: box.left / zoom, width: box.width / zoom };
       const height = toolbarRef.current?.offsetHeight ?? 40;
       const top = rect.top - height - 8;
       setPosition({
         top: top < 8 ? rect.bottom + 8 : top,
-        left: Math.min(window.innerWidth - 16, Math.max(16, rect.left + rect.width / 2)),
+        left: Math.min(window.innerWidth / zoom - 16, Math.max(16, rect.left + rect.width / 2)),
       });
     };
     place();

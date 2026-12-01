@@ -1,13 +1,14 @@
-import { useState } from 'react';
 import SettingsSectionCard from './SettingsSectionCard';
 import { THEME_OPTIONS, FONT_SIZE_OPTIONS } from '../../../data/settings';
 import { useTheme } from '../../../lib/theme';
+import { useFontSize } from '../../../lib/fontSize';
 
-// Theme is app-wide (src/lib/theme.js), shared with the Night Mode toggle
-// in ProfileMenu.jsx. FRONTEND TODO: Font Size is still local UI state only.
+// Theme (src/lib/theme.js, shared with the Night Mode toggle in
+// ProfileMenu.jsx) and font size (src/lib/fontSize.js) are app-wide and
+// remembered in this browser.
 export default function AppearanceSection() {
   const { preference: theme, setPreference: setTheme } = useTheme();
-  const [fontSize, setFontSize] = useState('medium');
+  const [fontSize, setFontSize] = useFontSize();
 
   return (
     <SettingsSectionCard

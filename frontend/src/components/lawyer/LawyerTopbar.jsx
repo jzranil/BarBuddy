@@ -11,7 +11,15 @@ const { lawyerName, lawyerEmail } = getZeroedLawyerDeskSummary();
 
 export default function LawyerTopbar() {
   const navigate = useNavigate();
-  const [searchTerm, setSearchTerm] = useState(''); // BACKEND TODO: wire up once there's a reviewees/cases index to search
+  const [searchTerm, setSearchTerm] = useState('');
+
+  // Enter opens Questionnaire Management filtered to matching subjects and
+  // syllabi, where the question text can be searched too (TC-RADB-012)
+  const search = (e) => {
+    e.preventDefault();
+    const term = searchTerm.trim();
+    navigate(term ? `/lawyer/questionnaire?q=${encodeURIComponent(term)}` : '/lawyer/questionnaire');
+  };
 
   return (
     <header
@@ -49,7 +57,7 @@ export default function LawyerTopbar() {
         </span>
       </div>
 
-      <div className="app-topbar-search" style={{ position: 'relative', flex: 1, maxWidth: '360px' }}>
+      <form role="search" onSubmit={search} className="app-topbar-search" style={{ position: 'relative', flex: 1, maxWidth: '360px' }}>
         <span className="material-symbols-outlined" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', fontSize: '17px', color: 'var(--text-muted)' }}>
           search
         </span>
@@ -57,9 +65,10 @@ export default function LawyerTopbar() {
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           placeholder="Search subjects or cases..."
+          aria-label="Search subjects or cases (press Enter)"
           style={{ width: '100%', padding: '9px 12px 9px 36px', borderRadius: '8px', border: '1px solid var(--card-border)', fontSize: '13px', background: 'var(--bg)' }}
         />
-      </div>
+      </form>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexShrink: 0 }}>
         <NotificationMenu />

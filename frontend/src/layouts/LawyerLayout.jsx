@@ -8,7 +8,7 @@ export default function LawyerLayout({ children }) {
   useRequireSession('lawyer');
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
+    <div style={{ minHeight: 'var(--vh)', background: 'var(--bg)' }}>
       <LawyerTopbar />
       <div className="app-body" style={{ display: 'flex' }}>
         <LawyerSidebar />

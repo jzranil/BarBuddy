@@ -14,7 +14,7 @@ const NAV_LINKS = [
 export default function PublicLegalDocPage({ kind = 'terms' }) {
   const doc = kind === 'privacy' ? PRIVACY_POLICY : TERMS_OF_SERVICE;
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}>
+    <div style={{ minHeight: 'var(--vh)', display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}>
       <Navbar links={NAV_LINKS} />
       <main className="page-transition" style={{ flex: 1, width: '100%', maxWidth: '860px', margin: '0 auto', padding: '40px 20px' }}>
         <div style={{ background: '#fff', border: '1px solid var(--card-border)', borderRadius: 'var(--radius-lg)', padding: '32px' }}>

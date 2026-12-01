@@ -21,6 +21,27 @@
 }
 
 /* ---------------------------------------------------------------------------
+   Font size (Settings → Appearance) — set by src/lib/fontSize.js as
+   <html data-font-size="small|medium|large">. Most text sizes are inline px,
+   so the whole interface is zoomed; controls keep their proportions.
+   Zoom also scales 100vh, so full-height layouts use var(--vh), which
+   divides the zoom back out and stays one screen tall.
+   --------------------------------------------------------------------------- */
+:root {
+  --vh: 100vh;
+}
+
+:root[data-font-size='small'] {
+  zoom: 0.9;
+  --vh: calc(100vh / 0.9);
+}
+
+:root[data-font-size='large'] {
+  zoom: 1.15;
+  --vh: calc(100vh / 1.15);
+}
+
+/* ---------------------------------------------------------------------------
    Dark mode — set by src/lib/theme.js as <html data-theme="dark">.
    --navy doubles as the main text colour, so it becomes light; solid navy
    fills and the many inline white backgrounds are remapped below.
@@ -192,7 +213,7 @@ input:focus-visible {
     position: sticky;
     top: 65px;
     align-self: flex-start;
-    height: calc(100vh - 65px);
+    height: calc(var(--vh) - 65px);
     overflow-y: auto;
   }
 }

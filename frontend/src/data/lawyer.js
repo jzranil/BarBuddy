@@ -83,7 +83,8 @@ export const CASE_DETAILS = {
 // Questionnaire Management page). Cards come from GET /api/questions/subjects
 // and GET /api/syllabi — see src/lib/useLawyerContent.js.
 // ---------------------------------------------------------------------------
-export const CONTENT_TABS = ['All', 'Question Bank', 'Syllabi'];
+// Archived syllabi only appear under Archived (TC-QUES-016)
+export const CONTENT_TABS = ['All', 'Question Bank', 'Syllabi', 'Archived'];
 
 // ---------------------------------------------------------------------------
 // DUMMY curriculum inventory for the Syllabus Management page.
