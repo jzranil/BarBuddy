@@ -18,6 +18,9 @@ const AI_RUN_MARGIN_MS = 75_000;
 //   payment links whose 10 minutes are up
 //   rate(1 minute) with constant input {"task":"ai-comparisons"} → scores
 //   submitted essays waiting for an AI review (set the timeout to 5 minutes)
+//   (the AI queue now runs in the Lambda telemetry-ai-parser-barbuddy,
+//   src/telemetryAiParser.ts;
+//   this task stays here until the schedule points at that Lambda)
 // Amazon Cognito "User migration" Lambda trigger → migrateUser
 // Amazon Cognito "Custom message" Lambda trigger → customMessage
 // Amazon Cognito "Pre authentication" Lambda trigger → preAuthentication

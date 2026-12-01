@@ -222,12 +222,38 @@ export async function evaluateAnswer(question: string, suggestedAnswer: string, 
     await recordUsage({ feedbackId, ok: false, httpStatus: res.status, usage: body?.usageMetadata, latencyMs, error: message });
     throw new GeminiError(message, res.status, retryHint(body));
   }
-  await recordUsage({ feedbackId, ok: true, httpStatus: res.status, usage: body?.usageMetadata, latencyMs });
-
   const text = cleanOutput((body?.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || '').join(''));
-  if (!text) throw new Error('Gemini returned an empty evaluation.');
+  let parsed: ReturnType<typeof parseEvaluation>;
+  try {
+    parsed = parseEvaluation(text);
+  } catch (error: any) {
+    await recordUsage({ feedbackId, ok: false, httpStatus: res.status, usage: body?.usageMetadata, latencyMs, error: `Rejected by the parser: ${error.message}` });
+    throw error;
+  }
+  await recordUsage({ feedbackId, ok: true, httpStatus: res.status, usage: body?.usageMetadata, latencyMs });
+  return { text, ...parsed, model: model() };
+}
+
+// Telemetry AI parser (paper Table 3.3, "telemetry-ai-parser-lambda"): the AI
+// only pattern-matches the answer against the lawyer-approved suggested
+// answer in the ALAC format, so its output is accepted only in that exact
+// shape. An essay needs a verdict and all four ALAC ratings; a multiple-choice
+// item needs "Result: Correct/Incorrect". Anything else (a missing section,
+// an invented verdict, free-form text) is rejected and tried again later.
+export class ParseError extends Error {}
+
+export function parseEvaluation(text: string) {
+  if (!text) throw new ParseError('empty evaluation');
   const accuracy = parseAccuracy(text);
-  return { text, accuracy, score: scoreFromEvaluation(text, accuracy), alac: alacFromEvaluation(text), model: model() };
+  if (!accuracy) throw new ParseError('no "Accuracy Review" or "Result" verdict');
+  const alac = alacFromEvaluation(text);
+  const essay = !['Correct', 'Incorrect'].includes(accuracy);
+  if (essay) {
+    if (!alac) throw new ParseError('no "ALAC Review" section');
+    const missing = (['answer', 'legalBasis', 'application', 'conclusion'] as const).filter((k) => alac[k] === null);
+    if (missing.length) throw new ParseError(`ALAC rating missing for ${missing.join(', ')}`);
+  }
+  return { accuracy, score: scoreFromEvaluation(text, accuracy), alac: essay ? alac : null };
 }
 
 const RETRY_STATUSES = ['pending', 'not_configured', 'failed'];
@@ -242,6 +268,9 @@ const isStaleClaim = (claimedAt: string | null) =>
 // A busy or out-of-quota Gemini is retried after these waits (minutes), about
 // 28 hours in all so a daily quota has reset; after the last one it is 'failed'
 const RETRY_DELAYS_MIN = [5, 15, 30, 60, 120, 240, 480, 720];
+
+// Times an evaluation the parser rejected is asked for again
+const PARSE_RETRIES = 2;
 
 const waitingToRetry = (retryAt: string | null) => Boolean(retryAt) && Date.parse(retryAt!) > Date.now();
 
@@ -315,14 +344,16 @@ export async function runAiComparisons(assessmentId: string, deadline = Infinity
         .eq('feedback_id', item.feedback_id);
     } catch (error: any) {
       console.error('Gemini evaluation error:', error?.message || error);
-      if (error instanceof GeminiError && error.transient && attempts < RETRY_DELAYS_MIN.length) {
+      // Output the parser rejected: ask again a couple of times, then give up
+      const retryParse = error instanceof ParseError && attempts < PARSE_RETRIES;
+      if (retryParse || (error instanceof GeminiError && error.transient && attempts < RETRY_DELAYS_MIN.length)) {
         // Back in the queue, after the next wait (or Google's own hint if longer)
-        const waitMs = Math.max(error.retryAfterMs, RETRY_DELAYS_MIN[attempts] * 60_000);
+        const waitMs = Math.max(error instanceof GeminiError ? error.retryAfterMs : 0, RETRY_DELAYS_MIN[attempts] * 60_000);
         await supabaseAdmin
           .from('bb_feedbacks_tbl')
           .update({ ai_status: 'pending', ai_feedback: null, ai_attempts: attempts + 1, ai_retry_at: new Date(Date.now() + waitMs).toISOString() })
           .eq('feedback_id', item.feedback_id);
-        if (error.httpStatus === 429) {
+        if (error instanceof GeminiError && error.httpStatus === 429) {
           quotaHit = true;
           break;
         }
