@@ -6,7 +6,8 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 //                                           for checkout_session.payment.paid)
 //   PAYMONGO_METHODS=gcash,paymaya,card    (optional; add dob, qrph, grab_pay
 //                                           once they are enabled on the account)
-const API = 'https://api.paymongo.com/v1';
+//   PAYMONGO_API_URL                       (tests only: a stand-in PayMongo)
+const API = process.env.PAYMONGO_API_URL || 'https://api.paymongo.com/v1';
 
 export const paymongoConfigured = () => Boolean(process.env.PAYMONGO_SECRET_KEY);
 

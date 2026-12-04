@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "tsx watch --env-file=.env src/dev.ts",
     "build": "esbuild src/lambda.ts --bundle --platform=node --target=node20 --external:@aws-sdk/* --outfile=dist/index.js",
-    "build:ai": "esbuild src/telemetryAiParser.ts --bundle --platform=node --target=node20 --external:@aws-sdk/* --outfile=dist-ai/index.js"
+    "build:ai": "esbuild src/telemetryAiParser.ts --bundle --platform=node --target=node20 --external:@aws-sdk/* --outfile=dist-ai/index.js",
+    "test": "tsx --env-file=.env --test tests/*.test.ts"
   },
   "keywords": [],
   "author": "",
